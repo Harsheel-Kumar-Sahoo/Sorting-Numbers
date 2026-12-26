@@ -5,7 +5,10 @@ const next = (c, s) => s < 2 ? P[c] : c;
 const place = (c, s) => { for (let t = s; t < 5; t++)if (BOX[t].some(a => c === a || c === a + 1)) return [X(c), Y[t]]; return [X(c), 50] };
 const less = (a, b) => typeof a == 'number' ? a < b : a.toLowerCase() < b.toLowerCase();
 const mix = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0;[a[i], a[j]] = [a[j], a[i]] } return a };
-const SETS = { '1 to 6': [4, 1, 6, 2, 5, 3], 'Three-digit': [499, 221, 314, 156, 422, 289], 'Equal cards': [4, 2, 6, 2, 1, 5], 'Letters': ['G', 'J', 'F', 'U', 'P', 'M'] };
+const SETS = { '1 to 6': [4, 1, 6, 2, 5, 3], 'Three-digit': [499, 221, 314, 156, 422, 289], 'Equal cards': [4, 2, 6, 2, 1, 5], 'Letters': ['F', 'R', 'I', 'E', 'N', 'D'] };
+const clapSound = new Audio('singleclapsound.mp3'); clapSound.preload = 'auto';
+const clapNow = () => { clapSound.currentTime = 0; clapSound.play().catch(() => { }) };
+const deal = k => k == 'Letters' ? mix(SETS[k]) : SETS[k];
 function map() {
   let h = ''; for (let c = 0; c < 6; c++)h += `<path d="M${X(c)} 710V590" stroke="#a93b42"/>`;
   BOX.forEach((bs, s) => bs.forEach(a => [a, a + 1].forEach((c, i) => { const d = next(c, s), p = place(d, s + 1); h += `<path d="M${X(c)} ${Y[s]}L${p[0]} ${p[1]}" stroke="${i ? '#c4560c' : '#1460ad'}"/>` })));
@@ -85,18 +88,18 @@ const R = {
     ['Stages work together', 'A row of boxes that can work together is a stage. In serial processing, one pair works while others wait. In parallel processing, pairs compare at the same time. Twelve comparisons fit into five claps.']];
     let i = 0; const d = panel(m, ''); (function show() {
       const [h, t, a, b] = S[i]; d.innerHTML = `<p class="note">Step ${i + 1} of ${S.length}</p><h2>${h}</h2><p>${t}</p>${a ? demo(a, b) : ''}<div></div>`; const bar = d.lastChild;
-      if (!a) { const n = Net(bar, [5, 2, 6, 1, 4, 3], { auto: true }); btn(bar, 'Clap', () => { if (n.stage == 5) n.reset(); else n.clap() }) }
+      if (!a) { const n = Net(bar, [5, 2, 6, 1, 4, 3], { auto: true }); btn(bar, 'Clap', () => { clapNow(); if (n.stage == 5) n.reset(); else n.clap() }) }
       else btn(bar, 'Walk', () => d.querySelectorAll('.mv').forEach(g => g.style.transform = `translate(${g.dataset.to}px,50px)`));
       if (i) btn(bar, 'Back', () => { i--; show() }); if (i < S.length - 1) btn(bar, 'Next', () => { i++; show() }).classList.add('on'); else btn(bar, 'Try It Lab', () => location.hash = 'lab')
     })()
   },
   lab(m) {
     m.append(el('<h2>Try It Lab</h2><p>Pick cards. Tap the card that takes blue, or let a clap do it.</p>')); const tabs = el(''); m.append(tabs);
-    const n = Net(m, SETS[set] || SETS['1 to 6']); let claps = 0; const bar = el(''); m.append(bar); const count = el('Claps: 0', 'note');
+    let start = deal(set); const n = Net(m, start); let claps = 0; const bar = el(''); m.append(bar); const count = el('Claps: 0', 'note');
     const load = a => { claps = 0; count.textContent = 'Claps: 0'; n.reset(a) };
-    Object.keys(SETS).forEach(k => btn(tabs, k, () => { set = k; load(SETS[k]) }));
-    btn(bar, 'Start walk', n.start);[['Clap: one pair', true], ['Clap: all pairs together', false]].forEach(([t, one]) => btn(bar, t, () => { claps += n.clap(one); count.textContent = 'Claps: ' + claps }));
-    btn(bar, 'Shuffle', () => load(mix(SETS[set]))); btn(bar, 'Reset', () => load(SETS[set])); bar.append(count);
+    Object.keys(SETS).forEach(k => btn(tabs, k, () => { set = k; load(start = deal(k)) }));
+    btn(bar, 'Start walk', n.start);[['Clap: one pair', true], ['Clap: all pairs together', false]].forEach(([t, one]) => btn(bar, t, () => { clapNow(); claps += n.clap(one); count.textContent = 'Claps: ' + claps }));
+    btn(bar, 'Shuffle', () => load(start = mix(SETS[set]))); btn(bar, 'Reset', () => load(start)); bar.append(count);
     const p = panel(m, '<h2>Your own cards</h2><p>Type six numbers or heights in cm, with commas between them. For heights, shorter takes blue.</p><input aria-label="Six cards" placeholder="142, 135, 150, 128, 146, 139"><p class="msg"></p>');
     btn(p, 'Use my cards', () => { let a = $('input', p).value.split(',').map(x => x.trim().replace(/\s*cm$/i, '')).filter(Boolean); if (a.length != 6) { $('.msg', p).textContent = 'Type exactly six, with commas between them.'; return } if (!a.every(x => /^\d{1,6}(\.\d{1,2})?$/.test(x))) { $('.msg', p).textContent = 'Use numbers only, like 142 or 135.5.'; return } a = a.map(Number); $('.msg', p).textContent = 'Ready. Press Start walk.'; load(a) })
   },
@@ -117,7 +120,7 @@ const R = {
     ['Ira holds 156. How many boxes do Ira and Kabira visit?', ['3 and 5', '5 and 3', '5 and 5'], 0, 'Count only purple boxes on each path.'],
     ['Why is that?', ['Middle numbers still need comparing', 'Ira walks faster'], 0, '156 is the smallest card.']]);
     p = panel(m, '<h2>Mission 3: how many at once?</h2><p>Start the walk. Try the first row one pair at a time, then Reset and try all pairs together. Then finish the whole network.</p>'); const c = Net(p, SETS['Three-digit'], { fixed: true }); let k = 0; const note = el('Claps: 0', 'note');
-    btn(p, 'Start walk', c.start);[['Clap: one pair', true], ['Clap: all together', false]].forEach(([x, one]) => btn(p, x, () => { k += c.clap(one); note.textContent = 'Claps: ' + k })); btn(p, 'Reset', () => { k = 0; note.textContent = 'Claps: 0'; c.reset() }); p.append(note);
+    btn(p, 'Start walk', c.start);[['Clap: one pair', true], ['Clap: all together', false]].forEach(([x, one]) => btn(p, x, () => { clapNow(); k += c.clap(one); note.textContent = 'Claps: ' + k })); btn(p, 'Reset', () => { k = 0; note.textContent = 'Claps: 0'; c.reset() }); p.append(note);
     group(p, 'Mission 3', [['First row, one pair at a time: pairs compared and claps?', ['3 pairs, 3 claps', '3 pairs, 1 clap'], 0, 'Reset and clap one pair at a time.'],
     ['First row, all together?', ['3 pairs, 3 claps', '3 pairs, 1 clap'], 1, 'All three compare on the same clap.'],
     ['Did the colour choices change when you worked together?', ['Yes', 'No'], 1, 'The same two cards meet in each box.'],
