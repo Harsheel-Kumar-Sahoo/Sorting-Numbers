@@ -82,13 +82,33 @@ const R = {
   learn(m) {
     const demo = (a, b) => `<svg class="net" viewBox="0 0 400 300" style="max-width:380px"><path d="M100 250L170 150M300 250L230 150" stroke="#a93b42" stroke-width="5"/><path d="M170 150L100 50" stroke="#1460ad" stroke-width="6"/><path d="M230 150L300 50" stroke="#c4560c" stroke-width="6"/><rect x="90" y="120" width="220" height="64" rx="8" fill="#f4eafa" stroke="#7b4fa0" stroke-width="3"/>${[[a, 100, 250, a < b ? 100 : 300], [b, 300, 250, b < a ? 100 : 300]].map(([v, x, y, to]) => `<g class="tk mv" style="transform:translate(${x}px,${y}px)" data-to="${to}"><circle r="34"/><text style="font-size:24px">${v}</text></g>`).join('')}</svg>`;
     const S = [['Meet at a purple box', 'Wait for a friend. Compare your numbers. The smaller one follows blue. The bigger one follows orange. Here 5 meets 2.', 5, 2],
+    ['Your turn', 'Two numbers go into the purple box. Tap the number that will go on the blue line.', 'quiz'],
     ['Keep your own card', 'Kabira holds 289. He meets 422, takes blue. Keep the same card as you move.', 422, 289],
     ['The colour can change', 'At Stage 3, 289 meets 156. Now 289 is bigger, so Kabira takes orange.', 156, 289],
     ['Crossings are not boxes', 'Where paths cross, take turns walking past. Stay on your own path. Compare only inside a purple box.'],
     ['Stages work together', 'A row of boxes that can work together is a stage. In serial processing, one pair works while others wait. In parallel processing, pairs compare at the same time. Twelve comparisons fit into five claps.']];
+    const quiz = host => {
+      const x = 1 + (Math.random() * 99 | 0); let y; do y = 1 + (Math.random() * 99 | 0); while (y == x);
+      host.innerHTML = demo(x, y) + '<p class="msg" aria-live="polite">Which number takes the blue line?</p>';
+      const cards = [...host.querySelectorAll('.mv')], msg = $('.msg', host); let solved = false;
+      const move = (g, px, py) => g.style.transform = `translate(${px}px,${py}px)`;
+      setTimeout(() => { if (!solved) cards.forEach((g, k) => move(g, k ? 236 : 164, 152)) }, 500);
+      cards.forEach((g, k) => {
+        const v = k ? y : x, pick = () => {
+          if (solved) return;
+          if (v != Math.min(x, y)) { g.classList.remove('bad'); void g.getBBox(); g.classList.add('bad'); msg.textContent = `Not yet. Which is smaller, ${x} or ${y}?`; return }
+          solved = true; cards.forEach(c => move(c, c.dataset.to, 50)); g.classList.add('win');
+          msg.textContent = `Yes! ${v} is smaller, so it takes blue. ${Math.max(x, y)} takes orange.`
+        };
+        g.setAttribute('tabindex', 0); g.setAttribute('role', 'button'); g.setAttribute('aria-label', 'Card ' + v);
+        g.onclick = pick; g.onkeydown = e => { if (e.key == 'Enter' || e.key == ' ') { e.preventDefault(); pick() } }
+      });
+      btn(host, 'New numbers', () => quiz(host))
+    };
     let i = 0; const d = panel(m, ''); (function show() {
-      const [h, t, a, b] = S[i]; d.innerHTML = `<p class="note">Step ${i + 1} of ${S.length}</p><h2>${h}</h2><p>${t}</p>${a ? demo(a, b) : ''}<div></div>`; const bar = d.lastChild;
-      if (!a) { const n = Net(bar, [5, 2, 6, 1, 4, 3], { auto: true }); btn(bar, 'Clap', () => { clapNow(); if (n.stage == 5) n.reset(); else n.clap() }) }
+      const [h, t, a, b] = S[i]; d.innerHTML = `<p class="note">Step ${i + 1} of ${S.length}</p><h2>${h}</h2><p>${t}</p>${a == 'quiz' ? '<div></div>' : a ? demo(a, b) : ''}<div></div>`; const bar = d.lastChild;
+      if (a == 'quiz') quiz(bar.previousSibling);
+      else if (!a) { const n = Net(bar, [5, 2, 6, 1, 4, 3], { auto: true }); btn(bar, 'Clap', () => { clapNow(); if (n.stage == 5) n.reset(); else n.clap() }) }
       else btn(bar, 'Walk', () => d.querySelectorAll('.mv').forEach(g => g.style.transform = `translate(${g.dataset.to}px,50px)`));
       if (i) btn(bar, 'Back', () => { i--; show() }); if (i < S.length - 1) btn(bar, 'Next', () => { i++; show() }).classList.add('on'); else btn(bar, 'Try It Lab', () => location.hash = 'lab')
     })()
